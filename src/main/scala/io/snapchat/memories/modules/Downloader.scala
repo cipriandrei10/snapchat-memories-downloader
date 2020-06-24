@@ -9,18 +9,19 @@ import com.github.mlangc.slf4zio.api._
 import sttp.client._
 import sttp.client.asynchttpclient.zio.{AsyncHttpClientZioBackend, SttpClient}
 import sttp.model.StatusCode
-import models._
 import zio._
 import zio.clock.Clock
 import zio.duration._
 import zio.macros.accessible
+
+import models._
 
 @accessible object Downloader {
   type DownloaderService = Has[Service]
 
   private lazy val mediaFolder = "snapchat-memories"
   private lazy val dateFormat: SimpleDateFormat = {
-    val simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z")
+    val simpleDateFormat = new SimpleDateFormat(Config.MemoriesDateFormat)
     simpleDateFormat.setTimeZone(TimeZone.getDefault)
     simpleDateFormat
   }
@@ -37,8 +38,8 @@ import zio.macros.accessible
 
         private def createEmptyFile(media: Media): Task[File] =
           for {
-            uuid <- Task.effectTotal(UUID.randomUUID)
-            path <- Task.effectTotal(s"$mediaFolder/${media.fileName}-$uuid.${media.`Media Type`.ext}")
+            uuid <- UIO(UUID.randomUUID)
+            path <- UIO(s"$mediaFolder/${media.fileName}-$uuid.${media.`Media Type`.ext}")
             r    <- Task(new File(path))
           } yield r
 
@@ -65,7 +66,7 @@ import zio.macros.accessible
                 case Response(Right(url), StatusCode.Ok, _, _, _) =>
                   Task.succeed(url)
                 case r @ Response(_, code, _, _, _) =>
-                  val message = s"Error getting media url '${media.Date}', code $code, message: ${r.body.toString}"
+                  val message = s"Error getting media url for '${media.Date}', code $code, message: ${r.body.toString}"
                   logger.errorIO(message) *> ZIO.fail(DownloadError(message))
               }
               .retry(retryDownloadSchedule)

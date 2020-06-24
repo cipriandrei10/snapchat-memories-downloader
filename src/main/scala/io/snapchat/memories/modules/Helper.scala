@@ -2,40 +2,107 @@ package io.snapchat.memories
 package modules
 
 import java.util.concurrent.TimeUnit
+import java.lang.{Runtime => JRuntime}
+import java.text.SimpleDateFormat
 
 import com.github.mlangc.slf4zio.api._
-import models._
-import modules.JsonOps._
-import modules.FileOps._
-import os.Path
 import zio._
-import zio.clock.Clock
+
+import models._
 
 object Helper extends LoggingSupport {
 
-  val NotDownloadedFileName   = "not-downloaded-memories"
-  val NotUpdatedDatesFileName = "not-updated-dates-memories"
+  private val NotDownloadedFileName   = "not-downloaded-memories"
+  private val NotUpdatedDatesFileName = "not-updated-dates-memories"
 
-  case class ResultReport(
+  private case class ResultReport(
     savedMediasCount: Int,
     notSavedDates: List[MediaSetDateFailed],
     notSavedDownloads: List[MediaDownloadFailed]
   )
 
-  def getFilePath(args: List[String]): Task[Path] =
-    ZIO
-      .fromOption(args.headOption)
-      .orElseFail(NoMemoriesFileError("Please provide your snapchat memories json file!"))
-      .flatMap(p => Task(Path(p))) //todo rel
+  def liveLayers(args: List[String]) =
+    (OptionParser.liveLayer >>> OptionParser.parse(args).toLayer) ++
+      JsonOps.liveLayer ++
+      FileOps.liveLayer ++
+      Downloader.liveLayer
 
-  def interpretResults(inputMemoriesCount: Int, results: List[MediaResult]): RIO[JsonOpsService with FileOpsService with Clock, Unit] =
+  def loadMemoriesFromConfigFile() =
+    for {
+      config      <- ZIO.service[Config]
+      filePath    <- Task(os.Path(config.memoriesFilePath))
+      fileContent <- FileOps.readFile(filePath)
+      memories    <- JsonOps.parse(fileContent)
+    } yield memories
+
+  def filterMemories(memories: SnapchatMemories) =
+    for {
+      tmp1 <- filterByNrOfMemories(memories)
+      tmp2 <- filterByDateMemories(tmp1)
+    } yield tmp2
+
+  def downloadMemories(memories: SnapchatMemories) =
+    for {
+      config       <- ZIO.service[Config]
+      nrOfMemories =  memories.`Saved Media`.size
+      _            <- logger.infoIO(s"Got $nrOfMemories records from json file!")
+      opsNr        <- ZIO.fromOption(config.nrOfOperations).orElse(UIO(JRuntime.getRuntime.availableProcessors()))
+      results      <- ZIO.foreachParN(opsNr)(memories.`Saved Media`)(Downloader.downloadMedia)
+      _            <- interpretResults(nrOfMemories, results)
+    } yield ()
+
+  private def filterByNrOfMemories(memories: SnapchatMemories) =
+    ZIO.service[Config] >>= {
+      _.memoriesFilter.numberOfMemories match {
+        case None        => UIO(memories)
+        case Some(value) =>
+          if (value.takeLastMemories)
+            UIO(SnapchatMemories(memories.`Saved Media`.takeRight(value.nrOfMemories)))
+          else
+            UIO(SnapchatMemories(memories.`Saved Media`.take(value.nrOfMemories)))
+      }
+    }
+
+  private def filterByDateMemories(memories: SnapchatMemories) =
+    for {
+      memoriesDateFormat <- Task(new SimpleDateFormat(Config.MemoriesDateFormat))
+      configDateFormat   <- Task(new SimpleDateFormat(Config.ConfigDateFormat))
+      tmp1               <- beforeDateFilter(memories, configDateFormat, memoriesDateFormat)
+      tmp2               <- afterDateFilter(tmp1, configDateFormat, memoriesDateFormat)
+    } yield tmp2
+
+  private def beforeDateFilter(memories: SnapchatMemories, configDateFormat: SimpleDateFormat, memoriesDateFormat: SimpleDateFormat) =
+    ZIO.service[Config] >>= {
+      _.memoriesFilter.memoriesBeforeDate match {
+        case None             => UIO(memories)
+        case Some(beforeDate) =>
+          for {
+            configDate <- Task(configDateFormat.parse(beforeDate))
+            filtered   <- ZIO.filter(memories.`Saved Media`)(m => Task(memoriesDateFormat.parse(m.Date).before(configDate)))
+          } yield SnapchatMemories(filtered)
+      }
+    }
+
+  private def afterDateFilter(memories: SnapchatMemories, configDateFormat: SimpleDateFormat, memoriesDateFormat: SimpleDateFormat) =
+    ZIO.service[Config] >>= {
+      _.memoriesFilter.memoriesAfterDate match {
+        case None            => UIO(memories)
+        case Some(afterDate) =>
+          for {
+            configDate <- Task(configDateFormat.parse(afterDate))
+            filtered   <- ZIO.filter(memories.`Saved Media`)(m => Task(memoriesDateFormat.parse(m.Date).after(configDate)))
+          } yield SnapchatMemories(filtered)
+      }
+    }
+
+  private def interpretResults(inputMemoriesCount: Int, results: List[MediaResult]) =
     for {
       report <- extractResults(results)
       millis <- clock.currentTime(TimeUnit.MILLISECONDS)
       _      <- saveAndLogResults(inputMemoriesCount, report, millis)
     } yield ()
 
-  private def saveAndLogResults(inputMemoriesCount: Int, report: ResultReport, ms: Long): RIO[JsonOpsService with FileOpsService, Unit] =
+  private def saveAndLogResults(inputMemoriesCount: Int, report: ResultReport, ms: Long) =
     if (report.savedMediasCount == inputMemoriesCount)
       logger.infoIO {
         s"""|************** Download finished! **************
@@ -69,19 +136,23 @@ object Helper extends LoggingSupport {
     else ""
 
   private def extractResults(results: List[MediaResult]): Task[ResultReport] = {
-    val savedZ       = Task.effectTotal(results collect { case r @ MediaSaved => r }).map(_.size)
-    val noDatesZ     = Task.effectTotal(results collect { case r: MediaSetDateFailed => r })
-    val noDownloadsZ = Task.effectTotal(results collect { case r: MediaDownloadFailed => r })
+    val savedZ       = UIO(results collect { case r @ MediaSaved => r }).map(_.size)
+    val noDatesZ     = UIO(results collect { case r: MediaSetDateFailed => r })
+    val noDownloadsZ = UIO(results collect { case r: MediaDownloadFailed => r })
     for {
       ((savedSize, noDates), noDownloads) <- savedZ <&> noDatesZ <&> noDownloadsZ
     } yield ResultReport(savedSize, noDates, noDownloads)
   }
 
-  private def saveFailedResult(results: List[MediaResultFailed], fileName: String): RIO[JsonOpsService with FileOpsService, Unit] =
-    (for {
-      json <- toJson(SnapchatMemories(results.map(_.media)))
-      _    <- writeFile(os.pwd / os.RelPath(fileName), json)
-    } yield ()).when(results.nonEmpty)
+  private def saveFailedResult(results: List[MediaResultFailed], fileName: String) =
+    (
+      for {
+        json <- JsonOps.toJson(SnapchatMemories(results.map(_.media)))
+        _    <- FileOps.writeFile(os.pwd / os.RelPath(fileName), json)
+      } yield ()
+    )
+      .catchAll(e => logger.errorIO(e.getMessage, e))
+      .when(results.nonEmpty)
 
 
 }
