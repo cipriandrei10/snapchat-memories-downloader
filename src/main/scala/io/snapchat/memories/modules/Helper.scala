@@ -102,36 +102,37 @@ object Helper extends LoggingSupport {
       _      <- saveAndLogResults(inputMemoriesCount, report, millis)
     } yield ()
 
-  private def saveAndLogResults(inputMemoriesCount: Int, report: ResultReport, ms: Long) =
+  private def saveAndLogResults(inputMemoriesCount: Int, report: ResultReport, millis: Long) =
     if (report.savedMediasCount == inputMemoriesCount)
       logger.infoIO {
         s"""|************** Download finished! **************
+            |************************************************
             |Successfully downloaded ${report.savedMediasCount} media files!
             |************************************************""".stripMargin
       }
     else
-      saveFailedResult(report.notSavedDownloads, s"$NotDownloadedFileName-$ms.json") &>
-        saveFailedResult(report.notSavedDates, s"$NotUpdatedDatesFileName-$ms.json") *>
-          logger.infoIO {
-            s"""|******************************** Download finished! ********************************
-                |************************************************************************************
-                |Successfully downloaded ${report.savedMediasCount} media files out of $inputMemoriesCount!
-                |${getNotSavedDownloadsMessage(report.notSavedDownloads.size, ms)}
-                |${getNotUpdatedDatesMessage(report.notSavedDates.size, ms)}
-                |************************************************************************************""".stripMargin
-          }
+      saveFailedResult(report.notSavedDownloads, s"$NotDownloadedFileName-$millis.json") &>
+        saveFailedResult(report.notSavedDates, s"$NotUpdatedDatesFileName-$millis.json") *>
+        logger.infoIO {
+          s"""|******************************** Download finished! ********************************
+              |************************************************************************************
+              |Successfully downloaded ${report.savedMediasCount} media files out of $inputMemoriesCount!
+              |${getNotSavedDownloadsMessage(report.notSavedDownloads.size, millis)}
+              |${getNotUpdatedDatesMessage(report.notSavedDates.size, millis)}
+              |************************************************************************************""".stripMargin
+        }
 
-  private def getNotSavedDownloadsMessage(notSavedDownloadsCount: Int, ms: Long): String =
+  private def getNotSavedDownloadsMessage(notSavedDownloadsCount: Int, millis: Long): String =
     if (notSavedDownloadsCount > 0)
       s"""|A number of $notSavedDownloadsCount media files were not downloaded because of various reasons,
-          |but a new JSON file called '$NotDownloadedFileName-$ms.json'
+          |but a new JSON file called '$NotDownloadedFileName-$millis.json'
           |was exported containing this data which can be used later to retry the download.""".stripMargin
     else ""
 
-  private def getNotUpdatedDatesMessage(noDatesUpdatedCount: Int, ms: Long): String =
+  private def getNotUpdatedDatesMessage(noDatesUpdatedCount: Int, millis: Long): String =
     if (noDatesUpdatedCount > 0)
       s"""|A number of $noDatesUpdatedCount media files don't have the last modified date updated due to various reason,
-          |but a new JSON file called '$NotUpdatedDatesFileName-$ms.json'
+          |but a new JSON file called '$NotUpdatedDatesFileName-$millis.json'
           |was exported containing this data which can be used later to retry the download.""".stripMargin
     else ""
 

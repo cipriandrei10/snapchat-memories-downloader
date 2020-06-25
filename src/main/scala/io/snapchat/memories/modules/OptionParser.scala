@@ -65,13 +65,13 @@ import models._
               .optional()
               .abbr("ad")
               .action((x, c) => c.modify(_.memoriesFilter.memoriesAfterDate).setTo(Some(x)))
-              .text("memories filtered after a certain date - optional"),
+              .text(s"memories filtered after a certain date, format ${Config.ConfigDateFormat} - optional"),
 
             opt[String]("memories-before-date")
               .optional()
               .abbr("bd")
               .action((x, c) => c.modify(_.memoriesFilter.memoriesBeforeDate).setTo(Some(x)))
-              .text("memories filtered before a certain date - optional")
+              .text(s"memories filtered before a certain date, format ${Config.ConfigDateFormat} - optional")
           )
         }
 
