@@ -1,7 +1,7 @@
 package io.snapchat.memories
 package modules
 
-import java.nio.file.{Files, Path}
+import java.nio.file.Path
 
 import com.softwaremill.quicklens._
 import zio.test.Assertion._
@@ -45,12 +45,9 @@ object HelperSpec extends DefaultRunnableSpec {
 
   private val createTmpFileLayer: ULayer[Has[Path]] =
     ZLayer.fromManaged(
-      ZManaged.make(
-        Task(Files.createTempFile("memories-", ".json")).mapEffect { path =>
-          os.write.over(os.Path(path), testMemories, createFolders = true, truncate = true)
-          path
-        }
-      )(p => UIO(p.toFile.delete())).orDie
+      ZManaged
+        .make(Task(os.temp(testMemories, deleteOnExit = false).wrapped))(p => UIO(p.toFile.delete()))
+        .orDie
     )
 
   private val testConfigLayer: URLayer[Has[Path], Has[Config]] =
