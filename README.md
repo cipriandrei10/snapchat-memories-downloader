@@ -21,7 +21,7 @@ Available options:
 ➜ java -jar snapchat-memories-downloader.jar -h
 snapchat-memories-downloader <version>
 Usage: snapchat-memories-downloader [options]
-
+  -v, --version
   -h, --help               prints this usage text
   -f, --memories-file <value>
                            absolute path to your 'memories_history.json' file - required

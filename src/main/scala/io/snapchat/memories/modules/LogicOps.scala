@@ -10,7 +10,7 @@ import zio._
 
 import models._
 
-object Helper extends LoggingSupport {
+object LogicOps extends LoggingSupport {
 
   private val NotDownloadedFileName   = "not-downloaded-memories"
   private val NotUpdatedDatesFileName = "not-updated-dates-memories"
@@ -22,12 +22,12 @@ object Helper extends LoggingSupport {
   )
 
   def liveLayers(args: List[String]) =
-    (OptionParser.liveLayer >>> OptionParser.parse(args).toLayer) ++
+    (OptionParserOps.liveLayer >>> OptionParserOps.parse(args).toLayer) ++
       JsonOps.liveLayer ++
       FileOps.liveLayer ++
-      Downloader.liveLayer
+      DownloaderOps.liveLayer
 
-  def loadMemoriesFromConfigFile() =
+  def loadMemories() =
     for {
       config      <- ZIO.service[Config]
       filePath    <- Task(os.Path(config.memoriesFilePath))
@@ -36,10 +36,7 @@ object Helper extends LoggingSupport {
     } yield memories
 
   def filterMemories(memories: SnapchatMemories) =
-    for {
-      tmp1 <- filterByNrOfMemories(memories)
-      tmp2 <- filterByDateMemories(tmp1)
-    } yield tmp2
+    filterByDateMemories(memories) >>= filterByNrOfMemories
 
   def downloadMemories(memories: SnapchatMemories) =
     for {
@@ -47,7 +44,7 @@ object Helper extends LoggingSupport {
       nrOfMemories =  memories.`Saved Media`.size
       _            <- logger.infoIO(s"Got $nrOfMemories records from json file!")
       opsNr        <- ZIO.fromOption(config.nrOfOperations).orElse(UIO(JRuntime.getRuntime.availableProcessors()))
-      results      <- ZIO.foreachParN(opsNr)(memories.`Saved Media`)(Downloader.downloadMedia)
+      results      <- ZIO.foreachParN(opsNr)(memories.`Saved Media`)(DownloaderOps.download)
       _            <- interpretResults(nrOfMemories, results)
     } yield ()
 

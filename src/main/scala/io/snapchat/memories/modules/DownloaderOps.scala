@@ -16,7 +16,7 @@ import zio.macros.accessible
 
 import models._
 
-@accessible object Downloader {
+@accessible object DownloaderOps {
   type DownloaderService = Has[Service]
 
   private lazy val mediaFolder = "snapchat-memories"
@@ -27,7 +27,7 @@ import models._
   }
 
   trait Service {
-    def downloadMedia(media: Media): RIO[Clock, MediaResult]
+    def download(media: Media): RIO[Clock, MediaResult]
   }
 
   private [modules] val downloaderLayer: URLayer[SttpClient, DownloaderService] =
@@ -72,7 +72,7 @@ import models._
               .retry(retryDownloadSchedule)
           }
 
-        private def downloadMediaToFile(newFile: File, media: Media, mediaUrl: String): RIO[Clock, File] =
+        private def downloadToFile(newFile: File, media: Media, mediaUrl: String): RIO[Clock, File] =
           Task(uri"$mediaUrl") >>= { mediaUri =>
             basicRequest
               .get(mediaUri)
@@ -88,13 +88,13 @@ import models._
               .retry(retryDownloadSchedule)
           }
 
-        override def downloadMedia(media: Media): RIO[Clock, MediaResult] =
+        override def download(media: Media): RIO[Clock, MediaResult] =
           (
             for {
               _         <- logger.infoIO(s"Downloading: $media")
               url       <- getMediaUrl(media)
               emptyFile <- createEmptyFile(media)
-              mediaFile <- downloadMediaToFile(emptyFile, media, url)
+              mediaFile <- downloadToFile(emptyFile, media, url)
               _         <- setFileDate(mediaFile, media)
               _         <- clock.sleep(500.milliseconds)
             } yield MediaSaved

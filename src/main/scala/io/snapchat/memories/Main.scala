@@ -8,13 +8,14 @@ import zio.clock.Clock
 object Main extends App with LoggingSupport {
 
   def run(args: List[String]): URIO[ZEnv, ExitCode] = {
-    import Helper._
+    import LogicOps._
 
-    val program = for {
-      memories         <- loadMemoriesFromConfigFile()
-      filteredMemories <- filterMemories(memories)
-      _                <- downloadMemories(filteredMemories)
-    } yield ExitCode.success
+    val program =
+      for {
+        memories         <- loadMemories()
+        filteredMemories <- filterMemories(memories)
+        _                <- downloadMemories(filteredMemories)
+      } yield ExitCode.success
 
     //todo dockerize it
     program

@@ -11,7 +11,7 @@ import zio._
 
 import models._
 
-object HelperSpec extends DefaultRunnableSpec {
+object LogicOpsSpec extends DefaultRunnableSpec {
 
   private val testMemories =
     """
@@ -54,11 +54,11 @@ object HelperSpec extends DefaultRunnableSpec {
     ZLayer.fromService(path => Config(path.toString))
 
   override def spec: ZSpec[TestEnvironment, Any] =
-    suite("Helper Spec")(
+    suite("LogicOps Spec")(
 
       testM("test loading and parsing the memories file") {
         for {
-          v <- Helper.loadMemoriesFromConfigFile()
+          v <- LogicOps.loadMemories()
         } yield assert(v)(equalTo(actualMemories))
       }
 
@@ -92,6 +92,6 @@ object HelperSpec extends DefaultRunnableSpec {
         FileOps.liveLayer
     )
 
-  private val loadAndFilter = Helper.loadMemoriesFromConfigFile() >>= Helper.filterMemories
+  private val loadAndFilter = LogicOps.loadMemories() >>= LogicOps.filterMemories
 
 }

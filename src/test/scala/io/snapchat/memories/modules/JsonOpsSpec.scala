@@ -33,7 +33,7 @@ object JsonOpsSpec extends DefaultRunnableSpec {
   ))
 
   override def spec: ZSpec[TestEnvironment, Any] =
-    suite("Json parser Spec")(
+    suite("JsonOps parser Spec")(
       testM("test parsing json") {
         for {
           v <- JsonOps.parse(testMemories)
