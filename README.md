@@ -14,7 +14,27 @@ folder in the same place where [snapchat-memories-downloader.jar](https://github
 #### How to run it:
 In order to run it, you'll need java installed on your machine!
 ```bash
-java -jar snapchat-memories-downloader.jar /absolute/path/to/your/memories_history.json
+➜ java -jar snapchat-memories-downloader.jar -f /absolute/path/to/your/memories_history.json
+```
+Available options:
+```bash
+➜ java -jar snapchat-memories-downloader.jar -h
+snapchat-memories-downloader <version>
+Usage: snapchat-memories-downloader [options]
+
+  -h, --help               prints this usage text
+  -f, --memories-file <value>
+                           absolute path to your 'memories_history.json' file - required
+  -o, --nr-of-operations <value>
+                           number of downloads to run concurrently - optional
+  -ln, --last-nr-of-memories <value>
+                           last N memories to download - optional
+  -fn, --first-nr-of-memories <value>
+                           first N memories to download - optional
+  -ad, --memories-after-date <value>
+                           memories filtered after a certain date, format yyyy-MM-dd - optional
+  -bd, --memories-before-date <value>
+                           memories filtered before a certain date, format yyyy-MM-dd - optional
 ```
 
 #### How to build it:
