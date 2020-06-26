@@ -19,7 +19,7 @@ In order to run it, you'll need java installed on your machine!
 Available options:
 ```bash
 ➜ java -jar snapchat-memories-downloader.jar -h
-snapchat-memories-downloader <version>
+snapchat-memories-downloader 0.2.0
 Usage: snapchat-memories-downloader [options]
   -v, --version
   -h, --help               prints this usage text
