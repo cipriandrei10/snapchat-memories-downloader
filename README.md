@@ -1,3 +1,5 @@
+
+
 # snapchat-memories-downloader
 
 #### Download memories from snapchat with ease!
@@ -12,7 +14,7 @@ tool the way it's presented bellow! All your files will be located in the `snapc
 folder in the same place where [snapchat-memories-downloader.jar](https://github.com/cipriansofronia/snapchat-memories-downloader/releases/download/v0.2.1/snapchat-memories-downloader-assembly-0.2.1.jar) was downloaded.
 
 #### How to run it:
-In order to run it, you'll need java installed on your machine!
+In order to run it, you'll need Java 8 (1.8) installed on your machine!
 ```bash
 ➜ java -jar snapchat-memories-downloader.jar -f /absolute/path/to/your/memories_history.json
 ```
